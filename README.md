@@ -378,6 +378,7 @@ One container, one volume, one SQLite file. BAB makes no external calls and need
 | You want to | Do this |
 |---|---|
 | **Try it on your machine** | The [quick start](#run-your-own): one `docker run` on the published image. |
+| **Show a public demo** | [Host a read-only demo on Cloudflare](docs/demo-hosting.md). It runs with `BAB_DEMO=1` and `BAB_SEED_DEMO=1`. |
 | **Run it for a team** | [Deploy with Compose](docs/deploy/compose.md), then put it [behind oauth2-proxy](docs/deploy/oauth2-proxy.md) or add bearer tokens. |
 | **Run it on your platform** | Use the published image, or [build your own](docs/build.md). One replica, a local block volume at `/data`, probes on `/healthz` and `/readyz`. |
 | **Change a setting** | Every setting is an environment variable: [Configuration](docs/configuration.md). Misconfiguration fails at startup. |

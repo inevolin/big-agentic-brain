@@ -1,0 +1,43 @@
+{
+  // Public read-only demo. No API token and no proxy credential. See docs/demo-hosting.md.
+  "name": "bab-demo",
+  "main": "deploy/cloudflare/worker.js",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "vars": {
+    "BAB_PUBLIC_ORIGIN": "https://demo.bab.example"
+  },
+  "containers": [
+    {
+      "class_name": "BabDemo",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": {
+          "dockerfile": "./Dockerfile"
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "BAB_DEMO",
+        "class_name": "BabDemo"
+      }
+    ]
+  },
+  "exports": {
+    "BabDemo": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
+  "ratelimits": [
+    {
+      "name": "DEMO_RATE_LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ]
+}

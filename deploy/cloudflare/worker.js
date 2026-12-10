@@ -2,10 +2,12 @@
  * Public read-only BAB demo. One container, no outbound network, no visitor identity.
  * Wrangler builds the image from the repository Dockerfile. See docs/demo-hosting.md.
  */
+import { admit, limitsFromEnv, restingResponse, SLEEP_AFTER_MS } from "./budget.js";
+
 const PORT = 3000;
-const INACTIVITY_MS = 5 * 60 * 1000;
 const SINGLETON = "bab-demo";
 const GLOBAL_PER_MINUTE = 600;
+const SPEND_KEY = "spend";
 const WRITE_MESSAGE =
   "This is a read-only demo. Writes are turned off. Run your own brain to save a memory.";
 
@@ -29,7 +31,7 @@ export class BabDemo extends DurableObject {
     this.hits = [];
     const container = ctx.container;
     if (container?.running) {
-      void ctx.blockConcurrencyWhile(() => container.setInactivityTimeout(INACTIVITY_MS));
+      void ctx.blockConcurrencyWhile(() => container.setInactivityTimeout(SLEEP_AFTER_MS));
       this.observeExit();
     }
   }
@@ -38,8 +40,10 @@ export class BabDemo extends DurableObject {
     const refused = refuseWrite(request);
     if (refused) return refused;
     if (!this.allowGlobal()) {
-      return new Response("Too many requests", { status: 429, headers: { "cache-control": "no-store" } });
+      return new Response("Too many requests", { status: 429, headers: { "cache-control": "no-store", "retry-after": "60" } });
     }
+    const decision = await this.reserve(Date.now());
+    if (!decision.ok) return restingResponse(decision.retryAfter, request.headers.get("accept"));
     this.starting ??= this.startAndWait().finally(() => {
       this.starting = undefined;
     });
@@ -55,13 +59,24 @@ export class BabDemo extends DurableObject {
     return true;
   }
 
+  /** Persist the daily counter before the container is asked to start. */
+  reserve(now) {
+    const limits = limitsFromEnv(this.env);
+    return this.ctx.storage.transaction(async (txn) => {
+      const stored = await txn.get(SPEND_KEY);
+      const decision = admit(stored, now, limits);
+      if (decision.ok || (stored && stored.date !== decision.state.date)) await txn.put(SPEND_KEY, decision.state);
+      return decision;
+    });
+  }
+
   async startAndWait() {
     const container = this.ctx.container;
     if (!container.running) {
       const origin = this.env.BAB_PUBLIC_ORIGIN || "https://demo.bab.example";
       container.start({
         image: container.images.base,
-        instance: "basic",
+        instance: "lite",
         enableInternet: false,
         env: {
           BAB_DEMO: "1",
@@ -73,7 +88,8 @@ export class BabDemo extends DurableObject {
       });
     }
     this.observeExit();
-    await container.setInactivityTimeout(INACTIVITY_MS);
+    // sleepAfter is 5m. The durable object API names this setInactivityTimeout.
+    await container.setInactivityTimeout(SLEEP_AFTER_MS);
     const port = container.getTcpPort(PORT);
     for (let attempt = 0; attempt < 150; attempt++) {
       try {
@@ -132,7 +148,7 @@ export default {
     const address = request.headers.get("cf-connecting-ip") || "unknown";
     const { success } = await env.DEMO_RATE_LIMIT.limit({ key: address });
     if (!success) {
-      return new Response("Too many requests", { status: 429, headers: { "cache-control": "no-store" } });
+      return new Response("Too many requests", { status: 429, headers: { "cache-control": "no-store", "retry-after": "60" } });
     }
     return env.BAB_DEMO.getByName(SINGLETON).fetch(request);
   },

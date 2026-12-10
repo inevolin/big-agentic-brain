@@ -24,6 +24,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       "An empty container can load sample memories at start with BAB_SEED_DEMO=1.",
       "The sample seed script now talks to port 3000, and it says which port.",
+      "The public demo rests after 2,000 requests or 3 hours awake in a day.",
       "A Cloudflare Worker config can host the read-only demo.",
       "A public demo can run read-only with BAB_DEMO=1.",
       "The demo keeps search and pages open, and it refuses every write.",

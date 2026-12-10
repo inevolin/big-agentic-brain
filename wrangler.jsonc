@@ -1,17 +1,22 @@
 {
   // Public read-only demo. No API token and no proxy credential. See docs/demo-hosting.md.
+  // One container. sleepAfter is 5m, applied in deploy/cloudflare/worker.js.
   "name": "bab-demo",
   "main": "deploy/cloudflare/worker.js",
   "compatibility_date": "2026-12-10",
   "workers_dev": true,
   "observability": { "enabled": false },
   "vars": {
-    "BAB_PUBLIC_ORIGIN": "https://demo.bab.example"
+    "BAB_PUBLIC_ORIGIN": "https://demo.bab.example",
+    "DEMO_DAILY_REQUESTS": "2000",
+    "DEMO_DAILY_AWAKE_MINUTES": "180"
   },
   "containers": [
     {
       "class_name": "BabDemo",
       "scheduling_policy": "durable_object",
+      "max_instances": 1,
+      "instance_type": "lite",
       "images": {
         "base": {
           "dockerfile": "./Dockerfile"

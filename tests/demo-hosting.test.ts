@@ -9,7 +9,8 @@ describe("Cloudflare demo host", () => {
   it("starts one read-only container with no outbound network and no secrets", () => {
     expect(worker).toContain('BAB_DEMO: "1"');
     expect(worker).toContain('BAB_SEED_DEMO: "1"');
-    expect(worker).toContain('instance: "basic"');
+    expect(worker).toContain('instance: "lite"');
+    expect(worker).toContain("SLEEP_AFTER_MS");
     expect(worker).toContain("enableInternet: false");
     expect(worker).toContain("http://container/healthz");
     expect(worker).toContain('SINGLETON = "bab-demo"');
@@ -30,6 +31,10 @@ describe("Cloudflare demo host", () => {
   it("rate limits, and the config names the Dockerfile and a placeholder origin", () => {
     expect(wrangler).toContain('"dockerfile": "./Dockerfile"');
     expect(wrangler).toContain('"BAB_PUBLIC_ORIGIN": "https://demo.bab.example"');
+    expect(wrangler).toContain('"max_instances": 1');
+    expect(wrangler).toContain('"instance_type": "lite"');
+    expect(wrangler).toContain('"DEMO_DAILY_REQUESTS": "2000"');
+    expect(wrangler).toContain('"DEMO_DAILY_AWAKE_MINUTES": "180"');
     expect(wrangler).toContain('"limit": 120');
     expect(wrangler).toContain('"period": 60');
     expect(wrangler).not.toMatch(/BAB_API_TOKENS|secret|password/i);

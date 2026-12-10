@@ -24,6 +24,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       "An empty container can load sample memories at start with BAB_SEED_DEMO=1.",
       "The sample seed script now talks to port 3000, and it says which port.",
+      "A public demo can run read-only with BAB_DEMO=1.",
+      "The demo keeps search and pages open, and it refuses every write.",
       "In the inbox panel, Take up here puts a thread's prompt in your message box, ready to send.",
       "When the inbox panel cannot open, a message now says why.",
       "New BAB mail can also show a desktop notification. It is off until you or Claude turn it on.",

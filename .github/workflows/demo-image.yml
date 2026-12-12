@@ -45,5 +45,8 @@ jobs:
       - name: Push to ghcr
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-          T=ghcr.io/inevolin/big-agentic-brain:demo-${GITHUB_SHA::7}
-          docker tag bab-demo:test $T && docker push $T | tail -2
+          set -o pipefail
+          T=ghcr.io/inevolin/bab-demo:demo-${GITHUB_SHA::7}
+          printf 'FROM bab-demo:test\nLABEL org.opencontainers.image.source=https://github.com/inevolin/big-agentic-brain\n' | docker build -t $T -
+          docker push $T
+          docker inspect --format '{{index .RepoDigests 0}}' $T

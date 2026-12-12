@@ -1,0 +1,49 @@
+name: demo-image
+on:
+  push:
+    branches: [demo-image]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build-measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -t bab-demo:test .
+      - name: Run under the demo caps
+        run: |
+          docker run -d --name bab-demo -p 127.0.0.1:3110:3000 \
+            -e BAB_DEMO=1 -e BAB_SEED_DEMO=1 -e BAB_PUBLIC_ORIGIN=https://bab.nevolin.be -e BAB_CLIENT_IP_HEADER=x-real-ip \
+            -e NODE_OPTIONS="--require /app/collapse-slashes.cjs --max-old-space-size=256" \
+            --read-only --tmpfs /data:size=64m,mode=1777 --tmpfs /app/.next/cache:size=32m \
+            --memory 448m --memory-reservation 320m --memory-swap 448m --cpus 0.5 --pids-limit 200 \
+            --cap-drop ALL --security-opt no-new-privileges:true bab-demo:test
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3110/readyz >/dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:3110/readyz && echo READY
+      - name: Measure and smoke test
+        run: |
+          set -e
+          CID=$(docker inspect -f '{{.Id}}' bab-demo)
+          CG=/sys/fs/cgroup/system.slice/docker-$CID.scope
+          sleep 20
+          echo "IDLE: $(docker stats --no-stream --format '{{.MemUsage}}' bab-demo) memory.current=$(cat $CG/memory.current)"
+          curl -s -o /dev/null -w "home %{http_code}\n" http://127.0.0.1:3110/
+          for i in $(seq 1 50); do curl -sN --max-time 120 http://127.0.0.1:3110/api/events >/dev/null 2>&1 & done
+          Q=("test fails at midnight" "200 but declined" "which node version does CI use" "retry after" "rounding" "docker arm64")
+          for i in $(seq 1 500); do q="${Q[$((i % 6))]}"; curl -s -o /dev/null -G --data-urlencode "q=$q" http://127.0.0.1:3110/api/learnings; done
+          echo "AFTER500: $(docker stats --no-stream --format '{{.MemUsage}}' bab-demo) memory.current=$(cat $CG/memory.current) memory.peak=$(cat $CG/memory.peak)"
+          echo "OOM events: $(grep oom_kill $CG/memory.events)"
+          echo "first hit:"; curl -s -G --data-urlencode "q=test fails at midnight" http://127.0.0.1:3110/api/learnings | head -c 400; echo
+          echo "write refused:"; curl -s -X POST -H 'content-type: application/json' -d '{"title":"x","body":"y"}' -w " %{http_code}" http://127.0.0.1:3110/api/learnings; echo
+          curl -s -X POST -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' http://127.0.0.1:3110/mcp | head -c 600; echo
+          kill $(jobs -p) 2>/dev/null || true
+          echo "--- log privacy check (should be empty)"; docker logs bab-demo 2>&1 | grep -iE "midnight|declined|172\.17|127\.0\.0\.1" || echo "no search text or address in logs"
+          docker restart bab-demo; sleep 15; docker logs bab-demo 2>&1 | grep "\[demo\]"
+      - name: Push to ghcr
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          T=ghcr.io/inevolin/big-agentic-brain:demo-${GITHUB_SHA::7}
+          docker tag bab-demo:test $T && docker push $T | tail -2

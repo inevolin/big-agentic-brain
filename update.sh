@@ -107,15 +107,25 @@ if [ "$FORCE" = 0 ]; then DIGEST=$(manifest_digest "$TAG" || true); fi
 if [ -n "$DIGEST" ]; then
   log "image $IMAGE_REPO:$TAG already built: $DIGEST"
 else
-  REF=$(git ls-remote "https://github.com/$FORK_REPO.git" "refs/heads/$DEPLOY_BRANCH" | awk '{print $1}')
-  [ -n "$REF" ] || die "branch $DEPLOY_BRANCH not found on $FORK_REPO"
-  log "building $IMAGE_REPO:$TAG with GitHub Actions (overlay commit ${REF:0:7})"
-  gh workflow run "$WORKFLOW" --repo "$FORK_REPO" --ref "$DEPLOY_BRANCH" -f version="$WANT" -f deploy_ref="$REF" >/dev/null || die "could not start workflow"
+  log "building $IMAGE_REPO:$TAG with GitHub Actions"
+  SRC="$HERE/repo"
+  if [ ! -d "$SRC/.git" ]; then
+    git clone -q --branch "$DEPLOY_BRANCH" "https://github.com/$FORK_REPO.git" "$SRC" || die "cannot clone $DEPLOY_BRANCH"
+  fi
+  git -C "$SRC" fetch -q origin "$DEPLOY_BRANCH" && git -C "$SRC" checkout -q "$DEPLOY_BRANCH" && git -C "$SRC" merge -q --ff-only "origin/$DEPLOY_BRANCH" || die "cannot update local $DEPLOY_BRANCH checkout"
+  printf '%s\n' "$WANT" > "$SRC/overlay/VERSION"
+  date -u +%FT%TZ > "$SRC/overlay/BUILD_ID"
+  git -C "$SRC" add overlay/VERSION overlay/BUILD_ID
+  if ! git -C "$SRC" diff --cached --quiet; then
+    git -C "$SRC" -c user.name=inevolin -c user.email=53948000+inevolin@users.noreply.github.com commit -q -m "demo: build image for $WANT" || die "commit failed"
+  fi
+  SINCE=$(date -u -d "-2 minutes" +%FT%TZ)
+  git -C "$SRC" push -q origin "$DEPLOY_BRANCH" || die "push to $DEPLOY_BRANCH failed"
   RUN=""
   for i in $(seq 1 30); do
     sleep 4
-    RUN=$(gh run list --repo "$FORK_REPO" --workflow "$WORKFLOW" --event workflow_dispatch --limit 5 --json databaseId,headSha,createdAt \
-      --jq 'sort_by(.createdAt) | last | .databaseId' 2>/dev/null || true)
+    RUN=$(gh run list --repo "$FORK_REPO" --workflow "$WORKFLOW" --branch "$DEPLOY_BRANCH" --limit 5 --json databaseId,createdAt \
+      --jq --arg since "$SINCE" '[.[] | select(.createdAt >= $since)] | sort_by(.createdAt) | last | .databaseId // empty' 2>/dev/null || true)
     [ -n "$RUN" ] && break
   done
   [ -n "$RUN" ] || die "workflow run not found"

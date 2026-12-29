@@ -17,7 +17,10 @@ FORK_REPO=inevolin/big-agentic-brain
 DEPLOY_BRANCH=demo/deploy
 WORKFLOW=bab-demo-image.yml
 IMAGE_REPO=ghcr.io/inevolin/bab-demo
-HOST=${BAB_DEMO_HOST:-64.225.69.4}
+# The droplet address lives in host.env next to this script (box only) or in BAB_DEMO_HOST.
+if [ -f "$HERE/host.env" ]; then . "$HERE/host.env"; fi
+HOST=${BAB_DEMO_HOST:-}
+[ -n "$HOST" ] || { echo "set BAB_DEMO_HOST or create host.env" >&2; exit 1; }
 SITE=https://bab.nevolin.be
 OLD_DEMO_IMAGE=ghcr.io/inevolin/bab-demo@sha256:c3726d16a6f417da2bc03c00d12d657428e4c979259a489cb536b63de9cb01dc
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=20 "root@$HOST")

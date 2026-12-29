@@ -4,7 +4,7 @@ Deploys the public demo at https://bab.nevolin.be from an upstream release of en
 
 ## Usage
 
-Run from a fresh shell on the box. SSH to the droplet and the gh login are already set up there.
+Run from a fresh shell on the box. SSH to the droplet and the gh login are already set up there. The droplet address is read from `host.env` next to the script (kept on the box only) or from `BAB_DEMO_HOST`.
 
 ```bash
 ./update.sh              # newest upstream release

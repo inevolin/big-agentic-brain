@@ -14,6 +14,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Get the overlay
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: deploy
       - name: Check the version
         run: |
           VERSION=$(tr -d '[:space:]' < deploy/overlay/VERSION)
@@ -21,11 +26,6 @@ jobs:
           if ! printf '%s' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "bad version: $VERSION"; exit 1
           fi
-      - name: Get the overlay
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          path: deploy
       - name: Get the upstream release
         uses: actions/checkout@v4
         with:
